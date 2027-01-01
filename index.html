@@ -812,7 +812,7 @@ function tabel(per=$('per').value){
  return{per,st,ada:st.filter(x=>x[2])};
 }
 function ringkas(st,ada){
- const per=$('per').value,pct=v=>Math.floor(v*20+1e-9),akhir=avg(ada.map(x=>x[1]).filter(x=>x!=null)),t=bulanIni(),mj=t.filter(x=>x.kel==='manajemen').length;
+ const per=$('per').value,pct=v=>Math.floor(v*20+1e-9),akhir=avg(ada.map(x=>x[1]).filter(x=>x!=null)),t=bulanIni(),mj=t.filter(x=>x.jenis==='Eskalasi manajemen').length;
  const skorB=p=>avg(Object.values(data).filter(d=>d.periode===p).map(skorS).filter(x=>x!=null));
  const d=new Date(per+'-15');d.setMonth(d.getMonth()-1);const sl=skorB(d.toISOString().slice(0,7));
  const beda=akhir!=null&&sl!=null?pct(akhir)-pct(sl):null;
