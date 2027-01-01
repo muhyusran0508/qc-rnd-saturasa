@@ -1,0 +1,23 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Hanya akun yang UID-nya terdaftar di koleksi "staf". Login saja tidak cukup,
+    // karena siapa pun bisa mendaftar akun sendiri memakai konfigurasi yang publik.
+    function staf() {
+      return request.auth != null
+        && exists(/databases/$(database)/documents/staf/$(request.auth.uid));
+    }
+    match /qc/{id} {
+      allow read: if staf();
+      allow create, update: if staf()
+        && request.resource.data.periode is string
+        && request.resource.data.store is string
+        && request.resource.data.skor is map;
+    }
+    match /setup/{id} {
+      allow read: if staf();
+      allow create, update: if staf() && id in ['menu', 'store'];
+    }
+    // Hapus data dan ubah daftar staf hanya lewat Firebase Console.
+  }
+}
