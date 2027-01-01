@@ -1,5 +1,6 @@
 // Membuat aplikasi bisa dibuka offline. Halaman selalu diambil dari internet dulu,
 // jadi versi baru di GitHub Pages sampai ke tablet tanpa mengubah berkas ini.
+// Letakkan di folder yang sama dengan index.html. Tiap tablet perlu membuka aplikasi sekali saat online.
 const CACHE = 'qc-rnd-saturasa', HALAMAN = new URL('./', self.location).href, TUNGGU = 4000;
 
 self.addEventListener('install', e => {

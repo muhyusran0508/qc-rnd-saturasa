@@ -696,7 +696,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,f=n=>n==null?'-':Math.floor(n*20+1e-9)+'%'; // persen = nilai / 5
 const g=n=>n==null?'-':n.toFixed(2); // nilai menu tetap skala Likert 1-5
 const kelas=n=>n==null?'':n>=4?'ok':n>=3?'mid':'bad';
-let data={},db=null,dl=null,form={skor:{},cat:{}},kotor=false,asal=null,kunci=null,drafOk=true;
+let data={},db=null,dl=null,form={skor:{},cat:{}},kotor=false,asal=null;
 
 $('per').value=new Date().toLocaleDateString('en-CA').slice(0,7);
 let toko={nama:{},baru:[],hapus:[]}; // kunci data store tidak berubah saat ganti nama
@@ -750,6 +750,7 @@ async function simpanMenu(list){
  gambarMenu();gambarForm();
 }
 // Draf: isian yang belum disimpan, satu per periode dan store. Kunci terakhir = yang terakhir diisi.
+let kunci=null,drafOk=true;
 const bacaDraf=()=>{try{return JSON.parse(localStorage.getItem('qcdraf'))||{}}catch(e){return{}}};
 const tulisDraf=x=>{try{localStorage.setItem('qcdraf',JSON.stringify(x));return true}catch(e){return false}};
 const isian=()=>({...form,periode:$('per').value,store:$('store').value,rnd:$('rnd').value,ts:$('ts').value,tm:$('tm').value,ci:$('ci').value});
