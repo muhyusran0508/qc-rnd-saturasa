@@ -942,7 +942,7 @@ $('simpan').onclick=async()=>{
  $('simpan').disabled=false;
  };
  if(lama&&lama.diubah!==form.diubah){
-  m('Belum disimpan. Untuk melihat isian yang sudah ada, pilih store lain lalu kembali ke store ini.');
+  m('Belum disimpan, draf Anda tetap ada. Nilai yang sudah ada bisa dilihat di Dashboard. Untuk memuat isian itu di sini, tekan Hapus draf.');
   return yakin('Ganti data '+N(d.store)+'?',kirim,'Store ini sudah diisi oleh '+(lama.rnd||'staf lain')+' pada '+new Date(lama.diubah).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})+'. Isian itu akan diganti dengan isian Anda.','Ganti data');
  }
  await kirim();
