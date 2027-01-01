@@ -193,7 +193,7 @@ label{display:block;font:var(--text-label);color:var(--teks-kedua);margin:var(--
 .temuan{font:var(--text-isi-panjang);max-width:72ch;padding-left:20px}
 .sub{color:var(--teks-kedua);font:var(--text-bantu)}
 .bar{display:grid;grid-template-columns:minmax(96px,25%) 1fr 44px;gap:var(--jarak-12);align-items:center;margin:var(--jarak-8) 0}.bar i{display:block;height:16px;background:var(--grafik-1)}.bar span:last-child{text-align:right;font:var(--text-angka-tabel)}
-.jalur{position:relative}.jalur::after{content:"";position:absolute;left:80%;top:-4px;bottom:-4px;border-left:2px dashed var(--teks-utama)}
+.jalur{position:relative}.jalur::after{content:"";position:absolute;left:var(--target);top:-4px;bottom:-4px;border-left:2px dashed var(--teks-utama)}
 .chart svg{display:block;max-width:100%;fill:var(--teks-kedua);font:var(--text-angka-kecil)}
 details{margin-top:var(--jarak-8)}summary{cursor:pointer;color:var(--tautan);min-height:var(--tinggi-l);line-height:var(--tinggi-l)}
 .x{overflow:auto;max-height:70vh;background:var(--lapis-1)}table{border-collapse:collapse;width:100%}th,td{height:var(--tinggi-m);padding:var(--jarak-4) var(--jarak-12);border-bottom:1px solid var(--garis);text-align:right;font:var(--text-angka-tabel)}
@@ -690,9 +690,13 @@ const STORES='PERINTIS I|ALAUDDIN|PERINTIS II|BTP|TAMALATE|ANTANG|PONGTIKU|URIP 
 let P='Espresso Terrablend|Spanish Latte|Espresso Sunburst|Ice Black & White|Basic Kopi|Ice Almond Latte|Mont-Blanc|Raspberry|Ekstrak Thai/Green/Melati (tabel 1)|Ekstrak Thai/Green/Melati (tabel 2)|Ekstrak Red Oolong Tea|Red Oolong & Peach|Ekstrak Jasmine Tea|Jasmine Peach & Green|Ekstrak Earlgrey|Earlgrey Milk Tea|So Matcha|To Matcha|Milk Chocolate|Milk Strawberry'.split('|').map((n,i)=>({id:String(i),n,on:![2,3,14,15,18,19].includes(i)}));
 const A=['Aroma','Rasa','Tekstur'],$=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,f=n=>n==null?'-':Math.floor(n*20+1e-9)+'%'; // persen = nilai / 5
+const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null,pct=n=>Math.floor((n-1)*25+1e-9),f=n=>n==null?'-':pct(n)+'%'; // persen = (nilai - 1) / 4, jadi 1 = 0% dan 5 = 100%
+const TARGET=75; // target skor akhir dalam persen, setara rata-rata nilai 4
+document.documentElement.style.setProperty('--target',TARGET+'%');
 const g=n=>n==null?'-':n.toFixed(2); // nilai menu tetap skala Likert 1-5
-const kelas=n=>n==null?'':n>=4?'ok':n>=3?'mid':'bad';
+const kelas=n=>n==null?'':n>=4?'ok':n>=3?'mid':'bad'; // nilai menu
+const kelasS=n=>n==null?'':pct(n)>=TARGET?'ok':pct(n)>=50?'mid':'bad'; // skor akhir store
+const STATUS={'':'Belum QC',ok:'✓ Baik',mid:'! Perhatian',bad:'✕ Kritis'};
 let data={},db=null,dl=null,form={skor:{},cat:{}},kotor=false,asal=null;
 
 $('per').value=new Date().toLocaleDateString('en-CA').slice(0,7);
@@ -809,7 +813,7 @@ function tabel(per=$('per').value){
  return{per,st,ada:st.filter(x=>x[2])};
 }
 function ringkas(st,ada){
- const per=$('per').value,pct=v=>Math.floor(v*20+1e-9),akhir=avg(ada.map(x=>x[1]).filter(x=>x!=null)),t=bulanIni(),mj=t.filter(x=>x.jenis==='Eskalasi manajemen').length;
+ const per=$('per').value,akhir=avg(ada.map(x=>x[1]).filter(x=>x!=null)),t=bulanIni(),mj=t.filter(x=>x.jenis==='Eskalasi manajemen').length;
  const skorB=p=>avg(Object.values(data).filter(d=>d.periode===p).map(skorS).filter(x=>x!=null));
  const d=new Date(per+'-15');d.setMonth(d.getMonth()-1);const sl=skorB(d.toISOString().slice(0,7));
  const beda=akhir!=null&&sl!=null?pct(akhir)-pct(sl):null;
@@ -817,29 +821,29 @@ function ringkas(st,ada){
  const W=Math.max(260,Math.min(640,($('dash').clientWidth||innerWidth-32)-34)),BL='Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des'.split(' ');
  const xy=bln.map((p,i)=>[52+i*((W-76)/Math.max(1,bln.length-1)),170-pct(skorB(p))*1.5]);
  const tren=bln.length<2?'<div class="p">Tren muncul setelah ada data minimal 2 bulan.</div>':`<div class="p chart"><svg width="${W}" height="200" viewBox="0 0 ${W} 200" role="img" aria-label="Tren skor akhir: ${bln.map(p=>BL[+p.slice(5)-1]+' '+p.slice(0,4)+' '+pct(skorB(p))+'%').join(', ')}">${[0,50,100].map(v=>`<line x1="40" x2="${W-16}" y1="${170-v*1.5}" y2="${170-v*1.5}" stroke="var(--garis)"/><text x="0" y="${174-v*1.5}">${v}%</text>`).join('')}<polyline fill="none" stroke="var(--grafik-1)" stroke-width="2" points="${xy.join(' ')}"/>${xy.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="4" fill="var(--grafik-1)"/><text x="${x}" y="${y-10}" text-anchor="middle">${pct(skorB(bln[i]))}%</text><text x="${x}" y="192" text-anchor="middle">${BL[+bln[i].slice(5)-1]}</text>`).join('')}</svg></div>`;
- const urut=ada.filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1]),bawah=urut.filter(x=>x[1]<4),belum=st.length-ada.length;
+ const urut=ada.filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1]),bawah=urut.filter(x=>pct(x[1])<TARGET),belum=st.length-ada.length;
  const batang=urut.map(x=>`<div class="bar"><span>${esc(N(x[0]))}</span><span class="jalur"><i style="width:${pct(x[1])}%"></i></span><span>${pct(x[1])}%</span></div>`).join('');
  const nama=p=>BL[+p.slice(5)-1]+' '+p.slice(0,4);
  const arah=beda==null?'Belum ada data bulan lalu':(beda>0?'↑ Naik ':beda<0?'↓ Turun ':'→ Tetap ')+Math.abs(beda)+' poin dari bulan lalu';
  const inti=!urut.length?['Belum ada store yang dinilai pada periode ini.']:[
-  bawah.length?`${bawah.length} store di bawah target 80%. Terendah: ${esc(N(urut[0][0]))} (${pct(urut[0][1])}%).`:'Semua store yang dinilai sudah mencapai target 80%.',
+  bawah.length?`${bawah.length} store di bawah target ${TARGET}%. Terendah: ${esc(N(urut[0][0]))} (${pct(urut[0][1])}%).`:`Semua store yang dinilai sudah mencapai target ${TARGET}%.`,
   belum?`${belum} store belum di-QC.`:'Semua store sudah di-QC.',
   mj?`${mj} temuan perlu keputusan manajemen.`:'Tidak ada temuan untuk manajemen.'];
  return `<div class="judul"><h2>Dashboard QC</h2><button class="utama" onclick="document.querySelector('[data-tab=input]').click()">Isi QC</button></div>
  <p class="periode">Periode ${per?nama(per):'-'}</p>
- <div class="sum"><div class="p unggulan">Skor akhir (target 80%)<b>${f(akhir)}</b>${arah}</div>
+ <div class="sum"><div class="p unggulan">Skor akhir (target ${TARGET}%)<b>${f(akhir)}</b>${arah}</div>
  <div class="p">Store sudah di-QC<b>${ada.length}/${st.length}</b>Target ${st.length} store</div>
- <div class="p">Store di bawah 80%<b>${bawah.length}</b>Dari ${ada.length} store dinilai</div>
+ <div class="p">Store di bawah ${TARGET}%<b>${bawah.length}</b>Dari ${ada.length} store dinilai</div>
  <div class="p">Temuan<b>${t.length}</b>${mj} perlu manajemen</div></div>
  <h2>Temuan utama</h2><ul class="temuan">${inti.map(x=>`<li>${x}</li>`).join('')}</ul>
  <h2>Tren skor akhir</h2><p>${bln.length<2?'Belum cukup data untuk membandingkan.':arah.replace(/^\S /,'')+'.'}</p>${tren}<p class="sub">Satuan: persen. Sumber: isian QC RnD.</p>
  ${bln.length?`<details><summary>Lihat sebagai tabel</summary><div class="x"><table><tr><th scope="col">Periode</th><th scope="col">Skor (%)</th></tr>${bln.map(p=>`<tr><th scope="row">${nama(p)}</th><td>${pct(skorB(p))}</td></tr>`).join('')}</table></div></details>`:''}
- <h2>Skor per store</h2><p>${bawah.length?bawah.length+' store perlu dinaikkan ke target.':'Tidak ada store di bawah target.'} Garis putus-putus menandai target 80%.</p><div class="p">${batang||'Belum ada store yang dinilai. Tekan Isi QC untuk mulai.'}</div><p class="sub">Satuan: persen. Periode ${per?nama(per):'-'}. Sumber: isian QC RnD.</p>
+ <h2>Skor per store</h2><p>${bawah.length?bawah.length+' store perlu dinaikkan ke target.':'Tidak ada store di bawah target.'} Garis putus-putus menandai target ${TARGET}%.</p><div class="p">${batang||'Belum ada store yang dinilai. Tekan Isi QC untuk mulai.'}</div><p class="sub">Satuan: persen. Periode ${per?nama(per):'-'}. Sumber: isian QC RnD.</p>
  <h2>Detail per menu</h2>`;
 }
 function render(){
  const{st,ada}=tabel();
- if(!$('dash').hidden)$('dash').innerHTML=ringkas(st,ada)+`<p>Skor akhir dalam persen, nilai menu skala 1–5.</p><div class="x" tabindex="0" role="region" aria-label="Tabel detail per menu, bisa digeser"><table><caption class="sr">Skor dan nilai menu per store</caption><tr><th scope="col">Store</th><th scope="col">Skor akhir</th><th scope="col">Status</th>${pakai().map(m=>`<th scope="col">${esc(m.n)}</th>`).join('')}</tr>${[...st].sort((a,b)=>(a[1]??9)-(b[1]??9)).map(([s,r,d])=>`<tr><th scope="row">${esc(N(s))}</th><td>${d?f(r):'-'}</td><td><span class="badge ${kelas(r)}">${r==null?'Belum QC':r>=4?'✓ Baik':r>=3?'! Perhatian':'✕ Kritis'}</span></td>${pakai().map(m=>{const v=skorP(d,m.id);return`<td class="${kelas(v)}">${g(v)}</td>`}).join('')}</tr>`).join('')}</table></div>`;
+ if(!$('dash').hidden)$('dash').innerHTML=ringkas(st,ada)+`<p>Skor akhir: 0% jika semua nilai 1, 100% jika semua nilai 5. Nilai menu tetap skala 1–5.</p><div class="x" tabindex="0" role="region" aria-label="Tabel detail per menu, bisa digeser"><table><caption class="sr">Skor dan nilai menu per store</caption><tr><th scope="col">Store</th><th scope="col">Skor akhir</th><th scope="col">Status</th>${pakai().map(m=>`<th scope="col">${esc(m.n)}</th>`).join('')}</tr>${[...st].sort((a,b)=>(a[1]??9)-(b[1]??9)).map(([s,r,d])=>`<tr><th scope="row">${esc(N(s))}</th><td>${d?f(r):'-'}</td><td><span class="badge ${kelasS(r)}">${STATUS[kelasS(r)]}</span></td>${pakai().map(m=>{const v=skorP(d,m.id);return`<td class="${kelas(v)}">${g(v)}</td>`}).join('')}</tr>`).join('')}</table></div>`;
  if(!$('tl').hidden&&!$('tl').contains(document.activeElement)){
   const list=bulanIni();
   $('tl').innerHTML='<h2>Temuan dan tindak lanjut</h2>'+(list.map(t=>`<div class="p" data-id="${esc(t.id)}" data-key="${t.key}"><b>${esc(N(t.store))}: ${t.jenis}</b> (${t.periode})<br>${t.produk==='-'?'':esc(t.produk)+'. '}${esc(t.teks)}<div class="g">${[['rek','Rekomendasi'],['pic','PIC']].map(([k,n])=>`<div><label>${n}</label><input data-f="${k}" value="${esc(t[k])}"></div>`).join('')}</div></div>`).join('')||'<p>Tidak ada temuan untuk periode ini.</p>');
