@@ -246,7 +246,8 @@ dialog{border:0;padding:0;width:min(520px,calc(100% - 32px));background:var(--la
 <div class="m"><input id="tokoBaru" placeholder="Nama store baru" aria-label="Nama store baru"><button class="utama" id="tambahToko">Tambah store</button></div><span id="msg4" role="status"></span></section>
 <section id="dash" hidden></section>
 <section id="tl" hidden></section>
-<section id="lap" hidden><h2>Laporan bulanan</h2><p>Berisi ringkasan, nilai per store dan produk, temuan, rekomendasi, dan PIC.</p>
+<section id="lap" hidden><h2>Laporan bulanan</h2><p>Berisi ringkasan, nilai per store dan produk, serta temuan dengan rekomendasi dan PIC. Temuan store dan temuan manajemen ada di bagian terpisah.</p>
+<div class="sum" id="lapTemuan"></div>
 <label for="kep">Catatan untuk meeting (opsional)</label><textarea id="kep"></textarea>
 <p><button class="utama" id="xl">Unduh Excel</button> <button class="utama" id="pdf">Unduh PDF</button> <span id="msg2" role="status"></span></p>
 </section>
@@ -793,10 +794,12 @@ $('simpan').onclick=async()=>{
 const skorP=(d,i)=>{const s=d?.skor?.[i]?.filter(Boolean);return s?.length?avg(s):null};
 const pakai=(per=$('per').value)=>P.filter(m=>m.on||Object.values(data).some(d=>d.periode===per&&skorP(d,m.id)!=null));
 const skorS=d=>avg(Object.keys(d.skor||{}).map(i=>skorP(d,i)).filter(x=>x!=null));
+// Hanya isian "Butuh keputusan manajemen" (kunci tm) yang masuk kelompok manajemen. Dihitung dari kunci, jadi data lama ikut terpisah.
+const KEL=[['store','Bisa diperbaiki store','Temuan store'],['manajemen','Butuh tindakan manajemen','Temuan manajemen']];
 function temuan(){
  const out=[];
  for(const[id,d]of Object.entries(data)){
-  const add=(key,jenis,produk,teks)=>{if(teks)out.push({id,key,periode:d.periode,store:d.store,jenis,produk,teks,...{rek:'',pic:'',tenggat:'',status:'Open'},...d.tl?.[key]})};
+  const add=(key,jenis,produk,teks)=>{if(teks)out.push({id,key,kel:key==='tm'?'manajemen':'store',periode:d.periode,store:d.store,jenis,produk,teks,...{rek:'',pic:'',tenggat:'',status:'Open'},...d.tl?.[key]})};
   add('ts','Perbaikan store','-',d.ts);add('tm','Eskalasi manajemen','-',d.tm);add('ci','Customer insight','-',d.ci);
   P.forEach(({id:i,n})=>{const s=skorP(d,i);if(s!=null&&s<4)add('p'+i,'Nilai rendah',n,'Nilai '+g(s)+': '+(d.cat[i]||''))});
  }
@@ -842,8 +845,9 @@ function render(){
  if(!$('dash').hidden)$('dash').innerHTML=ringkas(st,ada)+`<p>Skor akhir dalam persen, nilai menu skala 1–5.</p><div class="x" tabindex="0" role="region" aria-label="Tabel detail per menu, bisa digeser"><table><caption class="sr">Skor dan nilai menu per store</caption><tr><th scope="col">Store</th><th scope="col">Skor akhir</th><th scope="col">Status</th>${pakai().map(m=>`<th scope="col">${esc(m.n)}</th>`).join('')}</tr>${[...st].sort((a,b)=>(a[1]??9)-(b[1]??9)).map(([s,r,d])=>`<tr><th scope="row">${esc(N(s))}</th><td>${d?f(r):'-'}</td><td><span class="badge ${kelas(r)}">${r==null?'Belum QC':r>=4?'✓ Baik':r>=3?'! Perhatian':'✕ Kritis'}</span></td>${pakai().map(m=>{const v=skorP(d,m.id);return`<td class="${kelas(v)}">${g(v)}</td>`}).join('')}</tr>`).join('')}</table></div>`;
  if(!$('tl').hidden&&!$('tl').contains(document.activeElement)){
   const list=bulanIni();
-  $('tl').innerHTML='<h2>Temuan dan tindak lanjut</h2>'+(list.map(t=>`<div class="p" data-id="${esc(t.id)}" data-key="${t.key}"><b>${esc(N(t.store))}: ${t.jenis}</b> (${t.periode})<br>${t.produk==='-'?'':esc(t.produk)+'. '}${esc(t.teks)}<div class="g">${[['rek','Rekomendasi'],['pic','PIC']].map(([k,n])=>`<div><label>${n}</label><input data-f="${k}" value="${esc(t[k])}"></div>`).join('')}</div></div>`).join('')||'<p>Tidak ada temuan untuk periode ini.</p>');
+  $('tl').innerHTML='<div class="judul"><h2>Temuan dan tindak lanjut</h2></div>'+KEL.map(([kel,judul])=>{const isi=list.filter(t=>t.kel===kel);return`<h2>${judul} (${isi.length})</h2>`+(isi.map(t=>`<div class="p" data-id="${esc(t.id)}" data-key="${t.key}"><b>${esc(N(t.store))}: ${t.jenis}</b> (${t.periode})<br>${t.produk==='-'?'':esc(t.produk)+'. '}${esc(t.teks)}<div class="g">${[['rek','Rekomendasi'],['pic','PIC']].map(([k,n])=>`<div><label>${n}</label><input data-f="${k}" value="${esc(t[k])}"></div>`).join('')}</div></div>`).join('')||'<p>Tidak ada temuan di kelompok ini untuk periode ini.</p>')}).join('');
  }
+ if(!$('lap').hidden){const list=bulanIni();$('lapTemuan').innerHTML=KEL.map(([kel,judul])=>`<div class="p">${judul}<b>${list.filter(t=>t.kel===kel).length}</b>temuan</div>`).join('')}
 }
 $('tl').onchange=async e=>{
  const k=e.target.dataset.f;if(!k)return;const c=e.target.closest('.p'),{id,key}=c.dataset,d=JSON.parse(JSON.stringify(data[id]));
@@ -852,12 +856,12 @@ $('tl').onchange=async e=>{
 };
 
 function laporan(per=$('per').value){
- const{st,ada}=tabel(per);
+ const{st,ada}=tabel(per),list=bulanIni(per);
  return[
-  ['Ringkasan',['Item','Nilai'],[['Periode',per],['Store sudah QC',ada.length+' dari '+st.length],['Skor akhir',f(avg(ada.map(x=>x[1]).filter(x=>x!=null)))],['Disusun oleh',[...new Set(ada.map(x=>x[2].rnd))].join(', ')||'-'],['Belum QC',st.filter(x=>!x[2]).map(x=>N(x[0])).join(', ')||'-'],['Catatan meeting',(per===$('per').value&&$('kep').value)||'-']]],
+  ['Ringkasan',['Item','Nilai'],[['Periode',per],['Store sudah QC',ada.length+' dari '+st.length],['Skor akhir',f(avg(ada.map(x=>x[1]).filter(x=>x!=null)))],...KEL.map(([kel,judul])=>[judul,list.filter(t=>t.kel===kel).length+' temuan']),['Disusun oleh',[...new Set(ada.map(x=>x[2].rnd))].join(', ')||'-'],['Belum QC',st.filter(x=>!x[2]).map(x=>N(x[0])).join(', ')||'-'],['Catatan meeting',(per===$('per').value&&$('kep').value)||'-']]],
   ['Nilai Store',['Store','Skor akhir'],ada.slice().sort((a,b)=>b[1]-a[1]).map(x=>[N(x[0]),f(x[1])])],
   ['Nilai Produk',['Produk','Rata-rata'],pakai(per).map(m=>[m.n,g(avg(ada.map(x=>skorP(x[2],m.id)).filter(v=>v!=null)))])],
-  ['Temuan',['Periode','Store','Jenis','Produk','Temuan','Rekomendasi','PIC'],bulanIni(per).map(t=>[t.periode,N(t.store),t.jenis,t.produk,t.teks,t.rek,t.pic])]
+  ...KEL.map(([kel,,nama])=>[nama,['Periode','Store','Jenis','Produk','Temuan','Rekomendasi','PIC'],list.filter(t=>t.kel===kel).map(t=>[t.periode,N(t.store),t.jenis,t.produk,t.teks,t.rek,t.pic])])
  ];
 }
 async function unduh(filename,blob){
