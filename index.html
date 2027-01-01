@@ -187,6 +187,8 @@ label{display:block;font:var(--text-label);color:var(--teks-kedua);margin:var(--
 .r output{width:64px;text-align:center;font:var(--text-angka-sedang)}.r output.nd{font:var(--text-bantu);color:var(--teks-kedua)}.skala{color:var(--teks-kedua)}
 .m{display:flex;gap:var(--jarak-8);align-items:center;margin:var(--jarak-8) 0}.m input{flex:1;min-width:0}.cek{display:grid;place-items:center;width:var(--tinggi-l);height:var(--tinggi-l);margin:0;flex:none}.cek input{width:20px;height:20px;accent-color:var(--aksi)}
 .simpan{position:sticky;bottom:0;background:var(--latar);margin:0;padding:var(--jarak-8) 0}.simpan .utama{width:100%}#maju{display:block;font:var(--text-label);margin-bottom:var(--jarak-4)}
+.draf{display:flex;justify-content:space-between;align-items:center;gap:var(--jarak-12);min-height:var(--tinggi-l)}.draf #maju{margin:0}.draf button{flex:none}
+.versi{display:flex;justify-content:space-between;align-items:center;gap:var(--jarak-12);padding:0 0 0 var(--jarak-16);margin:0 0 var(--jarak-16);background:var(--info-latar);color:var(--teks-utama)}
 .judul{display:flex;justify-content:space-between;align-items:center;gap:var(--jarak-12);margin-top:var(--jarak-24)}.judul h2{margin:0;font:var(--text-judul-halaman)}.periode{color:var(--teks-kedua);margin:var(--jarak-4) 0 var(--jarak-16)}
 .sum{display:grid;grid-template-columns:1fr 1fr;gap:var(--jarak-1)}.sum .p{margin:0;font:var(--text-bantu);color:var(--teks-kedua)}.sum b{display:block;font:var(--text-angka-kpi);color:var(--teks-utama);margin:var(--jarak-8) 0}
 .sum .unggulan{grid-column:1/-1;background:var(--unggulan);color:var(--di-atas-unggulan);padding:var(--jarak-24);-webkit-mask:radial-gradient(circle at 100% 0,#0000 var(--takik-l),#000 calc(var(--takik-l) + .5px));mask:radial-gradient(circle at 100% 0,#0000 var(--takik-l),#000 calc(var(--takik-l) + .5px))}.sum .unggulan b{color:#fff;font:var(--text-angka-utama)}
@@ -231,6 +233,7 @@ dialog{border:0;padding:0;width:min(520px,calc(100% - 32px));background:var(--la
 <dialog id="dlg" aria-labelledby="dlgj"><h2 id="dlgj"></h2><p>Nilai yang sudah tersimpan tetap ada di laporan. Item yang dihapus tidak bisa dipulihkan.</p><div><button id="batal">Batal</button><button class="bahaya" id="ya">Hapus</button></div></dialog>
 <nav id="nav"></nav>
 <main>
+<div class="versi" id="versi" role="status" hidden><span>Versi baru aplikasi sudah siap. Draf Anda tetap tersimpan.</span><button class="teks" id="muatUlang">Muat ulang</button></div>
 <div class="filter"><label for="per">Periode</label><input type="month" id="per"><button id="reset" class="teks">Hapus semua filter</button></div>
 <section id="input">
  <div class="g"><div><label for="store">Store</label><select id="store"></select></div><div><label for="rnd">Nama RnD</label><input id="rnd"></div></div>
@@ -238,7 +241,7 @@ dialog{border:0;padding:0;width:min(520px,calc(100% - 32px));background:var(--la
  <label for="ts">Perbaikan yang bisa dikerjakan store</label><textarea id="ts"></textarea>
  <label for="tm">Butuh keputusan manajemen (misalnya perbaikan mesin)</label><textarea id="tm"></textarea>
  <label for="ci">Masukan pelanggan dari tim store</label><textarea id="ci"></textarea>
- <p class="simpan"><span id="maju" aria-live="polite"></span><button class="utama" id="simpan" disabled>Simpan hasil QC</button> <span id="msg" role="status"></span></p>
+ <div class="simpan"><div class="draf"><span id="maju" aria-live="polite"></span><button class="teks" id="buang" hidden>Hapus draf</button></div><button class="utama" id="simpan" disabled>Simpan hasil QC</button> <span id="msg" role="status"></span></div>
 </section>
 <section id="menu" hidden><h2>Menu yang di-QC</h2><p>Centang menu yang ingin dinilai. Nama bisa diubah langsung.</p><div id="daftar"></div>
 <div class="m"><input id="baru" placeholder="Nama menu baru" aria-label="Nama menu baru"><button class="utama" id="tambah" disabled>Tambah menu</button></div><span id="msg3" role="status"></span>
@@ -746,25 +749,37 @@ async function simpanMenu(list){
  }catch(e){$('msg3').textContent='Menu gagal disimpan. Coba lagi.'}
  gambarMenu();gambarForm();
 }
-function muat(){
- const d=data[idDoc()];
- if(!d&&kotor&&!asal)return; // isian baru jangan terhapus saat pilih store
- asal=d?idDoc():null;
- form=d?JSON.parse(JSON.stringify(d)):{skor:{},cat:{}};
- for(const k of['rnd','ts','tm','ci'])if(d||k!=='rnd')$(k).value=form[k]||'';
- kotor=false;gambarForm();$('msg').textContent=d?'Data store ini sudah ada, Anda sedang mengedit.':'';
+// Draf: isian yang belum disimpan, satu per periode dan store. Kunci terakhir = yang terakhir diisi.
+let kunci=null,drafOk=true;
+const bacaDraf=()=>{try{return JSON.parse(localStorage.getItem('qcdraf'))||{}}catch(e){return{}}};
+const tulisDraf=x=>{try{localStorage.setItem('qcdraf',JSON.stringify(x));return true}catch(e){return false}};
+const isian=()=>({...form,periode:$('per').value,store:$('store').value,rnd:$('rnd').value,ts:$('ts').value,tm:$('tm').value,ci:$('ci').value});
+function simpanDraf(){const x=bacaDraf(),id=idDoc();delete x[kunci];delete x[id];kunci=id;x[id]=isian();drafOk=tulisDraf(x);progres()}
+function hapusDraf(){const x=bacaDraf();delete x[kunci];delete x[idDoc()];tulisDraf(x)}
+function pulihkanDraf(){
+ const s=Object.values(bacaDraf()).filter(s=>!s.store||aktif().includes(s.store)).pop();if(!s)return;
+ $('per').value=s.periode;$('store').value=s.store;muat();
 }
-function progres(){const t=tampil();$('maju').textContent=t.filter(m=>form.skor[m.id]?.filter(Boolean).length===3).length+' dari '+t.length+' menu sudah dinilai'}
+$('buang').onclick=()=>yakin('Hapus draf ini?',()=>{hapusDraf();kotor=false;muat()});
+function muat(){
+ const id=idDoc(),d=data[id],s=bacaDraf()[id],x=s||d;
+ if(!x&&kotor&&!asal)return simpanDraf(); // isian baru jangan terhapus saat pilih store
+ asal=d?id:null;kunci=id;drafOk=true;
+ form=x?JSON.parse(JSON.stringify(x)):{skor:{},cat:{}};
+ for(const k of['rnd','ts','tm','ci'])if(x||k!=='rnd')$(k).value=form[k]||'';
+ kotor=!!s;gambarForm();$('msg').textContent=(s?'Draf yang belum disimpan sudah dipulihkan. ':'')+(d?'Data store ini sudah ada, Anda sedang mengedit.':'');
+}
+function progres(){const t=tampil();$('maju').textContent=t.filter(m=>form.skor[m.id]?.filter(Boolean).length===3).length+' dari '+t.length+' menu sudah dinilai'+(!kotor?'':drafOk?'. Draf tersimpan.':'. Draf gagal disimpan, jangan tutup halaman.');$('buang').hidden=!kotor}
 function geser(e){
  const t=e.target;if(t.type!=='range')return;kotor=true;
- (form.skor[t.dataset.i]||=[0,0,0])[t.dataset.j]=+t.value;t.classList.remove('kosong');t.nextElementSibling.textContent=t.value;t.setAttribute('aria-valuetext',t.value);t.nextElementSibling.className='';progres();
+ (form.skor[t.dataset.i]||=[0,0,0])[t.dataset.j]=+t.value;t.classList.remove('kosong');t.nextElementSibling.textContent=t.value;t.setAttribute('aria-valuetext',t.value);t.nextElementSibling.className='';simpanDraf();
 }
 $('produk').addEventListener('input',geser);$('produk').addEventListener('click',geser);
 $('daftar').onchange=e=>{const t=e.target,id=t.dataset.m;if(t.type==='text'&&!t.value.trim())return gambarMenu();simpanMenu(P.map(m=>m.id!==id?m:t.type==='checkbox'?{...m,on:t.checked}:{...m,n:t.value.trim()}))};
 $('daftar').onclick=e=>{const t=e.target,id=t.dataset.h;if(id===undefined||$('tambah').disabled)return;
  yakin('Hapus menu '+(P.find(m=>m.id===id)?.n||'')+'?',()=>simpanMenu(P.map(m=>m.id===id?{...m,on:false,hapus:true}:m)))};
 $('tambah').onclick=()=>{const n=$('baru').value.trim();if(!n)return $('msg3').textContent='Tulis nama menunya dulu.';$('baru').value='';simpanMenu([...P,{id:'m'+Date.now(),n,on:true}])};
-$('input').addEventListener('input',e=>{if(e.target.id==='store')return;kotor=true;if(e.target.dataset.c!==undefined)form.cat[e.target.dataset.c]=e.target.value});
+$('input').addEventListener('input',e=>{if(e.target.id==='store')return;kotor=true;if(e.target.dataset.c!==undefined)form.cat[e.target.dataset.c]=e.target.value;simpanDraf()});
 $('store').onchange=muat;
 $('per').onchange=()=>{muat();render()};
 
@@ -786,7 +801,7 @@ $('simpan').onclick=async()=>{
  const d={...form,periode:$('per').value,store:$('store').value,rnd:$('rnd').value.trim(),ts:$('ts').value.trim(),tm:$('tm').value.trim(),ci:$('ci').value.trim()};
  if(data[idDoc()]?.tl)d.tl=data[idDoc()].tl;
  $('simpan').disabled=true;
- try{await tulis(idDoc(),d);kotor=false;asal=idDoc();m('Tersimpan: '+N(d.store))}catch(e){m('Gagal menyimpan. Cek internet atau akses Anda, lalu coba lagi.')}
+ try{await tulis(idDoc(),d);hapusDraf();kotor=false;asal=kunci=idDoc();progres();m('Tersimpan: '+N(d.store))}catch(e){m('Gagal menyimpan. Cek internet atau akses Anda, lalu coba lagi.')}
  $('simpan').disabled=false;
 };
 
@@ -892,7 +907,17 @@ function lokal(){
  db=null;try{data=JSON.parse(localStorage.getItem('qc'))||{}}catch(e){}
  try{P=JSON.parse(localStorage.getItem('qcmenu'))||P;toko=rapi(JSON.parse(localStorage.getItem('qcstore')))}catch(e){}
  gambarStore();
- $('info').textContent='Mode satu perangkat: data hanya tersimpan di tablet ini.';$('tambah').disabled=false;gambarMenu();gambarForm();$('simpan').disabled=false;segar();
+ $('info').textContent='Mode satu perangkat: data hanya tersimpan di tablet ini.';$('tambah').disabled=false;gambarMenu();gambarForm();$('simpan').disabled=false;pulihkanDraf();segar();
+}
+// Offline: sw.js menyimpan salinan halaman. Versi baru dicek tiap kali aplikasi dibuka lagi.
+if('serviceWorker'in navigator&&location.protocol.startsWith('http')&&!window.claude){
+ const sw=navigator.serviceWorker,cek=()=>{if(!document.hidden)sw.controller?.postMessage('cek-versi')};
+ sw.register('sw.js',{updateViaCache:'none'}).catch(()=>{});
+ sw.ready.then(()=>{$('info').textContent+=' Siap dipakai offline.'});
+ sw.addEventListener('message',e=>{if(e.data==='versi-baru')$('versi').hidden=false});
+ document.addEventListener('visibilitychange',cek);addEventListener('online',cek);
+ $('muatUlang').onclick=()=>location.reload();
+ navigator.storage?.persist?.().catch(()=>{}); // minta browser tidak membersihkan data QC
 }
 gambarForm();gambarMenu();
 (async()=>{
