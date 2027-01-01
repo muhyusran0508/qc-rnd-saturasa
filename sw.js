@@ -2,9 +2,12 @@
 // jadi versi baru di GitHub Pages sampai ke tablet tanpa mengubah berkas ini.
 // Letakkan di folder yang sama dengan index.html. Tiap tablet perlu membuka aplikasi sekali saat online.
 const CACHE = 'qc-rnd-saturasa', HALAMAN = new URL('./', self.location).href, TUNGGU = 4000;
+// Pustaka Firebase tidak pernah berubah isinya, versinya ada di nama folder.
+const PUSTAKA = ['app', 'auth', 'firestore'].map(n => new URL(`vendor/firebase-13.5.1/firebase-${n}-compat.js`, HALAMAN).href);
 
 self.addEventListener('install', e => {
-  e.waitUntil(ambil().then(r => { if (!r) throw new Error('Halaman gagal diunduh'); }).then(() => self.skipWaiting()));
+  e.waitUntil(ambil().then(r => { if (!r) throw new Error('Halaman gagal diunduh'); })
+    .then(async () => (await caches.open(CACHE)).addAll(PUSTAKA)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
@@ -44,6 +47,7 @@ async function buka(e) {
 
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
+  if (PUSTAKA.includes(u.href)) return e.respondWith(caches.match(u.href).then(r => r || fetch(e.request)));
   if (e.request.mode !== 'navigate' || (u.origin + u.pathname).replace(/index\.html$/, '') !== HALAMAN) return;
   e.respondWith(buka(e));
 });
